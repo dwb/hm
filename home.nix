@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   pkgsUnstable,
   nixpkgs,
@@ -731,6 +732,7 @@ description(\"\")" ];
   programs.nushell = {
     enable = true;
     package = pkgsUnstable.nushell;
+    loadSessionVariables = false; # TODO: review, this is keeping current behaviour
     plugins = with pkgsUnstable.nushellPlugins; [
       # broken for 0.108
       # (pkgsUnstable.callPackage (import ./pkgs/nushell-plugins-nupsql.nix) {})
@@ -855,8 +857,7 @@ description(\"\")" ];
 
   programs.zsh = {
     enable = true;
-    # TODO: legacy config, can probably upgrade to XDG-compat
-    # dotDir = config.home.homeDirectory;
+    dotDir = "${config.xdg.configHome}/zsh";
     envExtra = lib.mkMerge [
       (lib.mkOrder 400 ''
         if [[ -n $ZSH_PROFILE_STARTUP ]]; then zmodload zsh/zprof; fi
@@ -874,7 +875,10 @@ description(\"\")" ];
     ];
   };
 
-  programs.fzf.enable = true;
+  # XXX: nushell integration is currently broken
+  # and i don't use fzf much
+  programs.fzf.enable = false;
+
   programs.pandoc.enable = true;
   programs.ripgrep.enable = true;
   programs.yt-dlp.enable = true;

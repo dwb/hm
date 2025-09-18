@@ -3,7 +3,7 @@
 
   inputs = {
     nixpkgs = {
-      url = "github:NixOS/nixpkgs/release-26.05";
+      url = "github:NixOS/nixpkgs/release-26.11";
     };
     nixpkgsUnstable = {
       url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -12,7 +12,7 @@
       url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     };
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -35,7 +35,7 @@
       inputs.nixpkgs.follows = "nixpkgsUnstable";
     };
 
-    rex.url = "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz";
+    rex.url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
   };
 
   outputs =
@@ -60,17 +60,17 @@
         let
           pkgs = import nixpkgsUnstable { inherit system; };
           overlay = final: prev: {
-            version = "0.116.1";
+            version = "0.117.0";
 
             src = pkgs.fetchFromGitHub {
               owner = "nushell";
               repo = "nushell";
               tag = final.version;
-              hash = "sha256-b62ICCP7Li88obcju4xBNVw7D+6TtRURrOUvzqcjHis=";
+              hash = "sha256-+lA9T0Wa/K50qCfyGFdNlEmCZWCeBk8KcxIvDCKk2no=";
             };
 
             cargoPatches = [ ./nushell-crossterm-fix.patch ];
-            cargoHash = "sha256-9SDMd21Z0z7RgnYizn/EvXMUbnMIXG40GqJjW4BnYN4=";
+            cargoHash = "sha256-GJA2p6XG8pT4UzZgy5ljwVOhz6pRWre+O8Fi8b2VjCY=";
 
             doCheck = false;
           };
@@ -123,18 +123,19 @@
         }
       );
 
-      home = import ./home.nix;
       registryPins = import ./registry-pins.nix;
       channelPins = import ./channel-pins.nix;
+
+      homeModules = [
+        rex.homeManagerModules.default
+        (import ./home.nix)
+      ];
 
       homeModule =
         { pkgs, username, ... }@args:
         {
           home-manager.users.${username} = {
-            imports = [
-              home
-              rex.homeManagerModules.default
-            ];
+            imports = homeModules;
             _module.args = {
               inherit username;
             }
@@ -182,9 +183,7 @@
                     // (deps args);
                   }
                 )
-
-                home
-              ];
+              ] ++ homeModules;
             }
           );
 

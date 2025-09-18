@@ -8,7 +8,7 @@ let
   enabled = config.programs.nushell.enableVtermIntegration;
 
   configDir =
-    if pkgs.stdenv.isDarwin then
+    if pkgs.stdenv.hostPlatform.isDarwin then
       "Library/Application Support/nushell"
     else
       "${config.xdg.configHome}/nushell";
