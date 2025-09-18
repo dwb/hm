@@ -1291,6 +1291,11 @@ Return nil for every other input so the advised function handles it."
   (advice-add 'vc-diff :around #'my/vc-jj-diff-revision-advice)
   (advice-add 'vc-root-diff :around #'my/vc-jj-root-diff-revision-advice))
 
+(use-package! my-vc-jj-interdiff
+  :commands my/vc-jj-bookmark-interdiff
+  :init
+  (map! :map vc-prefix-map "b =" #'my/vc-jj-bookmark-interdiff))
+
 ;; lib/my-jj-squash.el
 (use-package! my-jj-squash
   :commands my/jj-squash-diff
