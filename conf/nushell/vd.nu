@@ -173,8 +173,8 @@ def relative-path-from [target: string, base: string]: nothing -> string {
   }
 }
 
-def completer [context: string] {
-  let word = ($context | str trim | split row " " | last)
+def completer [buffer: string, place: record] {
+  let word = ($buffer | str substring ..<$place.cursor | str trim | split row " " | last)
   let parts = ($word | path split)
 
   # If the word has multiple path components, complete subdirectories under
