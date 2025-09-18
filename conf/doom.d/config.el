@@ -535,6 +535,36 @@ OS-level focus; we only need to update Emacs's internal state."
     (let ((window-state-normalize-buffer-name t))
       (funcall orig-fn)))
 
+  ;; Doom runs `doom-first-file-hook' and `doom-first-buffer-hook' from
+  ;; `after-find-file' advice, but not during startup (see `doom-run-hook-on').
+  ;; Run them here, as that advice would, so that restored buffers get the
+  ;; deferred setup (`envrc-global-mode', `gcmh-mode' and others) before their
+  ;; major modes start.  Otherwise, for example, LSP starts without the
+  ;; buffer's direnv environment.
+  (define-advice desktop-read (:before (&rest _) my/run-doom-first-file-hooks)
+    (dolist (hook '(doom-first-file-hook doom-first-buffer-hook))
+      (doom-run-hooks hook)
+      (set hook nil)))
+
+  ;; `desktop-read' runs from `after-init-hook', where an error ends startup
+  ;; before `doom-finalize', leaving Doom's leader keys and other
+  ;; `doom-after-init-hook' setup undone.  Depth -100 keeps this outside the
+  ;; advice above, so that errors from Doom's deferred setup are caught too.
+  (define-advice desktop-read (:around (orig-fn &rest args) my/continue-on-error -100)
+    "Call ORIG-FN with ARGS, reporting an error as a warning.
+After a failure, turn off `desktop-save-mode' so that the partly restored
+session does not replace the saved desktop when Emacs exits."
+    (condition-case-unless-debug err
+        (apply orig-fn args)
+      (error
+       (desktop-save-mode -1)
+       (display-warning
+        'desktop
+        (format-message "Desktop restore failed; `desktop-save-mode' is now off: %s"
+                        (error-message-string err))
+        :error)
+       nil)))
+
   (desktop-save-mode 1))
 
 (keymap-global-set "<f5>" #'repeat)
@@ -1011,6 +1041,8 @@ a column or so wider than what is drawn."
   :disabled)
 (use-package unison-daemon
   :disabled)
+
+(require 'diff-origin)
 
 (after! vc
   (defun my/vc-dir-diff (dir)
