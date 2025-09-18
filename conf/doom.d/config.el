@@ -168,6 +168,9 @@ setting only during fontification (see `org-do-emphasis-faces')."
 
     (add-hook 'org-mode-hook #'my/org-setup-emphasis-markers)))
 
+(with-eval-after-load 'which-key
+  (setopt which-key-max-display-columns 3))
+
 (with-eval-after-load 'markdown-mode
   (defun my/markdown-follow-file-link-with-line (url)
     "Follow a relative or file: URL whose filename ends in :LINE.
@@ -1075,6 +1078,104 @@ When REV1 and REV2 are both nil, pass \"@\" \"@\" so vc-jj-diff uses
       (funcall orig-fn files rev1 rev2 buffer async)))
 
   (advice-add 'vc-jj-diff :around #'my/vc-jj-diff-fix-merge-commits)
+
+  ;; FIXME: Upstream mismatch between vc-jj (0.5) and diff-mode.
+  ;; https://codeberg.org/emacs-jj-vc/vc-jj.el
+  ;;
+  ;; With `diff-font-lock-syntax', diff-mode highlights each hunk using the
+  ;; full old and new files, which it finds through `diff-vc-revisions'.
+  ;; `vc-diff-internal' sets that to the revisions it was given: (REV REV)
+  ;; for "jj diff -r REV", and (nil nil) for a working-copy diff, where the
+  ;; old side falls back to `vc-working-revision', which vc-jj gives as @.
+  ;; Either way diff-mode reads the old file from the new revision, so
+  ;; removed lines get no syntax highlighting.  For a working-copy diff it
+  ;; also costs three synchronous jj calls per file during font-lock.
+  ;;
+  ;; These advices give diff-mode the revisions that "jj diff -r" compares.
+  ;; They are commit IDs because diff-mode caches file contents by revision
+  ;; (`diff--cached-revision-buffers'), and a change ID names new contents
+  ;; after a rewrite.  A merge has no single old revision, so its old side
+  ;; is highlighted from the hunk text alone.  The revisions are kept apart
+  ;; from `diff-vc-revisions' because `my/jj-squash-working-copy-diff-p'
+  ;; reads that to recognise working-copy diffs.
+  (defvar-local my/vc-jj-diff-syntax-revisions nil
+    "Revisions that diff-mode uses for syntax highlighting in this buffer.
+A list (OLD NEW) of jj commit IDs that `my/vc-jj-diff-syntax-fontify-hunk'
+uses in place of `diff-vc-revisions'.  NEW nil means the working file.
+OLD nil means there is no single old revision, and the old side is
+highlighted from the hunk text alone.  The value is nil when the
+revisions are not known.")
+
+  (defconst my/vc-jj--revision-info-template
+    (concat "commit_id ++ \" \" ++ if(current_working_copy, \"t\", \"nil\")"
+            " ++ \" \" ++ parents.map(|p| p.commit_id()).join(\" \")"
+            " ++ \"\\n\"")
+    "jj log template parsed by `my/vc-jj--revision-info'.")
+
+  (defun my/vc-jj--revision-info (rev)
+    "Return (COMMIT WORKING-COPY-P PARENTS) for the jj revset REV.
+COMMIT is the commit ID of REV, WORKING-COPY-P is non-nil if REV is the
+working-copy commit, and PARENTS is a list of the commit IDs of its
+parents.  Return nil if REV does not resolve to exactly one commit, or
+if jj fails, so that a failure here does not stop the diff."
+    (pcase (ignore-errors
+             (vc-jj--process-lines nil "log" "--no-graph" "-r" rev
+                                   "-T" my/vc-jj--revision-info-template))
+      (`(,line)
+       (pcase-let ((`(,commit ,working-copy . ,parents)
+                    (split-string line " " t)))
+         (list commit (equal working-copy "t") parents)))))
+
+  (defun my/vc-jj--syntax-revisions (info)
+    "Return `my/vc-jj-diff-syntax-revisions' for a diff of one revision.
+INFO describes the revision, as returned by `my/vc-jj--revision-info'.
+The old side is the revision's parent.  The new side is the revision,
+or the working file if the revision is the working-copy commit."
+    (declare (side-effect-free t))
+    (pcase-let ((`(,commit ,working-copy-p ,parents) info))
+      (list (and (length= parents 1) (car parents))
+            (unless working-copy-p commit))))
+
+  (defun my/vc-jj-diff-record-syntax-revisions (orig-fn files &optional rev1 rev2 buffer async)
+    "Advice for `vc-jj-diff' that sets `my/vc-jj-diff-syntax-revisions'.
+Only diffs of one revision are handled: those where REV1 equals REV2,
+which `vc-jj-diff' runs as \"jj diff -r REV1\".  Working-copy diffs
+arrive here as \"@\" \"@\" from `my/vc-jj-diff-fix-merge-commits'."
+    (let ((info (and rev1 rev2 (string= rev1 rev2)
+                     (let ((default-directory
+                            (or (and files (vc-jj-root (car files)))
+                                default-directory)))
+                       (my/vc-jj--revision-info rev1)))))
+      (prog1 (funcall orig-fn files rev1 rev2 buffer async)
+        (when-let* ((info)
+                    (buf (get-buffer (or buffer "*vc-diff*"))))
+          (with-current-buffer buf
+            (when (derived-mode-p 'diff-mode)
+              (setq-local my/vc-jj-diff-syntax-revisions
+                          (my/vc-jj--syntax-revisions info))))))))
+
+  ;; Innermost, so that it sees the revisions after
+  ;; `my/vc-jj-diff-fix-merge-commits' has replaced nil ones.
+  (advice-add 'vc-jj-diff :around #'my/vc-jj-diff-record-syntax-revisions
+              '((depth . 100)))
+
+  (defun my/vc-jj-diff-syntax-fontify-hunk (orig-fn beg end old)
+    "Advice for `diff-syntax-fontify-hunk' using `my/vc-jj-diff-syntax-revisions'.
+If that is non-nil, bind `diff-vc-revisions' to it while ORIG-FN runs.
+If it has no old revision, highlight the old side (OLD non-nil) from
+the hunk text alone."
+    (defvar diff-vc-revisions)
+    (defvar diff-font-lock-syntax)
+    (if-let* ((revisions my/vc-jj-diff-syntax-revisions))
+        (let ((diff-vc-revisions revisions)
+              (diff-font-lock-syntax (if (and old (null (car revisions)))
+                                         'hunk-only
+                                       diff-font-lock-syntax)))
+          (funcall orig-fn beg end old))
+      (funcall orig-fn beg end old)))
+
+  (advice-add 'diff-syntax-fontify-hunk :around
+              #'my/vc-jj-diff-syntax-fontify-hunk)
 
   ;; FIXME: Upstream bug in vc-jj--deduce-state-from-diff-types (vc-jj 0.5).
   ;; https://codeberg.org/emacs-jj-vc/vc-jj.el
