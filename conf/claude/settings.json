@@ -73,12 +73,17 @@
       "Bash(gh gist view:*)"
     ],
     "ask": [
-      "Bash(jj new:*)",
-      "Bash(jj commit:*)",
-      "Bash(jj edit:*)",
-      "Bash(jj rebase:*)"
+      "Bash(jj * abandon *)",
+      "Bash(jj * new *)",
+      "Bash(jj * commit *)",
+      "Bash(jj * ci *)",
+      "Bash(jj * edit *)",
+      "Bash(jj * split *)",
+      "Bash(jj * squash *)",
+      "Bash(jj * rebase *)"
     ]
   },
+  "model": "opus",
   "hooks": {
     "SessionStart": [
       {
@@ -87,6 +92,10 @@
           {
             "type": "command",
             "command": "if [ -d \"$CLAUDE_PROJECT_DIR/.jj\" ]; then echo 'CRITICAL: I use jujutsu (`jj`), not git. Do not run any git commands. Always invoke the `jj` skill before running ANY jj commands. On every change you make, a hook creates a new jj snapshot. So you can look at the history of changes, both yours and mine, with, for example, `jj evolog -p -n 5`.'; fi"
+          },
+          {
+            "type": "command",
+            "command": "[[ -x ~/Developer/local-context/load.sh ]] && ~/Developer/local-context/load.sh"
           }
         ]
       }
@@ -161,11 +170,15 @@
   },
   "alwaysThinkingEnabled": true,
   "effortLevel": "xhigh",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "high"
+    }
+  },
   "tui": "default",
   "theme": "auto",
   "editorMode": "vim",
   "feedbackSurveyState": {
     "lastShownTime": 1754299769863
-  },
-  "model": "opus"
+  }
 }

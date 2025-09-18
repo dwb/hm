@@ -30,6 +30,10 @@ Review comments on a GitHub pull request, assess their validity against the actu
 
 ## Output Format
 
+In the heading for each comment, give them a number but also a snappy headline and refer to the author by name. This lets me identify the comment easier than counting them, but also lets me refer to them easily in writing. Thereafter, in your reply, refer to comments with the number and a short reminder of which one it is, not by number alone. For example "...in comment 12 (path escaping safety, from Peter)...".
+
+If there are comments that merely summarise previous ones – say, they're a top-level comment that summarise inline ones – you don't need to mention it.
+
 ```
 ## PR Comment Review: [PR title]
 
@@ -38,10 +42,11 @@ Review comments on a GitHub pull request, assess their validity against the actu
 
 ### Findings
 
-**Comment 1** — [Valid/Invalid/Partially Valid]
+**[Headline of comment 1]** — [Valid/Invalid/Partially Valid]
 [Assessment: why, and what to do about it if valid]
 
-**Comment 2** — [Valid/Invalid/Partially Valid]
+**[Headline of comment 2]** — [Valid/Invalid/Partially Valid]
+[Assessment: why, and what to do about it if valid]
 ...
 
 ### Recommendations
