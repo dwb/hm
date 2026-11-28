@@ -98,6 +98,15 @@
             "command": "[[ -x ~/Developer/local-context/load.sh ]] && ~/Developer/local-context/load.sh"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PreToolUse": [

@@ -34,6 +34,8 @@
       url = "github:laulauland/jj-hunk/v0.4.1";
       inputs.nixpkgs.follows = "nixpkgsUnstable";
     };
+
+    rex.url = "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz";
   };
 
   outputs =
@@ -42,6 +44,7 @@
       nixpkgsUnstable,
       nixpkgsUnstableSlow,
       home-manager,
+      rex,
       ...
     }:
     let
@@ -128,7 +131,10 @@
         { pkgs, username, ... }@args:
         {
           home-manager.users.${username} = {
-            imports = [ home ];
+            imports = [
+              home
+              rex.homeManagerModules.default
+            ];
             _module.args = {
               inherit username;
             }

@@ -879,6 +879,10 @@ description(\"\")" ];
   programs.ripgrep.enable = true;
   programs.yt-dlp.enable = true;
 
+  programs.ssh.enable = !stdenv.hostPlatform.isDarwin;
+  programs.rex.enable = !stdenv.hostPlatform.isDarwin;
+  services.rex.enable = !stdenv.hostPlatform.isDarwin;
+
   programs.wezterm = {
     enable = false;
     package = pkgsUnstable.wezterm;
